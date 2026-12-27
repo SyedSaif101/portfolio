@@ -10,18 +10,14 @@ A personal portfolio built with React and Vite, presenting my projects, research
 - **React 19** — component-based frontend architecture.
 - **Vite** — development server and production build tooling.
 - **JavaScript** — application logic and interactivity.
-- **Tailwind CSS v4** — utility-based styling and component primitives.
-- **GSAP, ScrollTrigger and `@gsap/react`** — entrance animations, scroll-triggered reveals, and visual effects.
-- **Motion (`motion/react`)** — interactive component animations and transitions.
+- **Plain CSS** — one stylesheet, `src/index.css`, with the colours at the top.
+- **WebGL, no library** — `src/particles.js` draws 15,955 particles and moves them between scenes.
 
 ## UI Components and Design
 
-- **Aceternity UI pattern:** A locally implemented `CardSpotlight.jsx` component using Motion, adapted from the Card Spotlight interaction.
-- **Tremor Raw patterns:** Locally themed Badge and BarList components for displaying project information and visual summaries.
-- **Custom visual system:** Dark scientific aesthetic, responsive layouts, spectral-line graphics, and animated interface elements.
+- **Particle scenes:** a quasar, a real SDSS spectrum, a neural network, a galaxy, a padlock, gears and a wave. They react to scrolling and to the pointer.
+- **Content:** projects and certificates live in `src/content.js`.
 - **Reduced-motion support:** Animations account for the user's `prefers-reduced-motion` setting.
-
-The components are included in the repository and do not require separate registry installation to run the portfolio.
 
 ## Features
 
@@ -31,6 +27,19 @@ The components are included in the repository and do not require separate regist
 - Interactive project cards and visual components.
 - Access to project documentation and PDF reports.
 - Production deployment through GitHub Pages and GitHub Actions.
+
+## Changing the Content
+
+| To change | Edit |
+| --- | --- |
+| Projects, tools, report links | `projects` in `src/content.js` |
+| Certificates | `certificates` in `src/content.js` (a new month also goes in `MONTHS` in `src/App.jsx`) |
+| CGPA, About text, headline, email, LinkedIn | `src/App.jsx` |
+| Colours | the top of `src/index.css` |
+| Particle shapes and speed | `scenes` in `src/particles.js` |
+| A new PDF report | put it in `public/reports/`, then set `href: "reports/Name.pdf"` on the project |
+
+Every push to `main` rebuilds and updates the live site.
 
 ## Project Reports
 
@@ -122,12 +131,7 @@ portfolio/
 
 - [React Documentation](https://react.dev/)
 - [Vite Documentation](https://vite.dev/guide/)
-- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
-- [GSAP Documentation](https://gsap.com/docs/v3/)
-- [GSAP React Integration](https://gsap.com/resources/React/)
 - [Motion Documentation](https://motion.dev/docs)
-- [Aceternity UI](https://ui.aceternity.com/components)
-- [Tremor Documentation](https://www.tremor.so/docs/getting-started/installation)
 
 ---
 

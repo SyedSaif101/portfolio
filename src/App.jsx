@@ -1,500 +1,371 @@
-import React, { useRef, useState } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useGSAP } from "@gsap/react";
-import { Badge } from "./components/Badge.jsx";
-import { BarList } from "./components/BarList.jsx";
-import { CardSpotlight } from "./components/CardSpotlight.jsx";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { certificates, projects, tracks } from "./content.js";
+import { COUNT, FLUX_TOP, STACKED, peakNear, spectrumFrame, startParticles, waveToUnit } from "./particles.js";
 
-gsap.registerPlugin(ScrollTrigger, useGSAP);
+const EMAIL = "saifgillani3@gmail.com";
+const FILES = import.meta.env.VITE_FILES_BASE || import.meta.env.BASE_URL;
+const newTab = { target: "_blank", rel: "noopener noreferrer" };
+const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const smoothstep = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-const tracks = [
-  { id: "ai", label: "AI & LLM Apps", count: 3 },
-  { id: "astro", label: "Astrophysics & ML", count: 3 },
-  { id: "security", label: "Cybersecurity", count: 4 },
-  { id: "automation", label: "Automation & Systems", count: 6 },
-];
+/* What the particles should be doing, updated by scrolling and by hovering a track name. */
+const stage = { scene: "quasar", dim: 1, smooth: 0, preview: false, shown: "ai" };
 
-const projects = {
-  ai: [
-    {
-      tag: "In progress · Transformer fine-tuning",
-      status: "In progress",
-      statusVariant: "warning",
-      title: "Predictive Keyboard — Context-Aware Next-Word Prediction",
-      description:
-        "Fine-tunes DistilGPT2 on MASSIVE en-US (plus OASST1 and WikiText) through a config-driven pipeline, and benchmarks an n-gram baseline against the pretrained and fine-tuned models. Predictions are served through a FastAPI REST endpoint returning JSON, with a Gradio demo, and run CPU-only on a laptop.",
-      tags: ["PyTorch", "Hugging Face", "FastAPI", "Gradio", "MLflow", "GitHub Actions"],
-      href: "https://github.com/SyedSaif101",
-      linkLabel: "View GitHub profile",
-      featured: true,
-    },
-    {
-      tag: "n8n · AI Newsposting",
-      title: "Trending news → brand voice → Telegram, every 12 hours",
-      description:
-        "A scheduled trigger pulls trending stories from multiple sources in parallel, filters and codes each branch, merges and aggregates them, then runs the result through a Gemini-based classifier and copywriter agent before posting to the client's Telegram channel.",
-      tags: ["n8n", "Gemini API", "Agent workflow", "Telegram"],
-      flow: ["3 news sources", "Filter + normalize", "Merge + aggregate", "Gemini classify", "Brand-voice rewrite", "Telegram post"],
-    },
-    {
-      tag: "Applied AI · Gemini Chatbot",
-      title: "Message in → Gemini reasoning → reply out",
-      description:
-        "A conversational loop built from scratch: the user's message is captured, sent to the Gemini API with recent conversation context, and the generated response is returned to the user.",
-      tags: ["Python", "Gemini API", "Conversation context", "REST"],
-      flow: ["User message", "Context assembly", "Gemini API", "Generate response", "Deliver reply"],
-    },
-  ],
-  astro: [
-    {
-      tag: "Research · SARL–NCGSA",
-      title: "SDSS Quasar Spectra — Deep Learning Classification",
-      description:
-        "Built a pipeline to explore and prepare SDSS quasar spectra for deep learning: downloaded 15,955 FITS files from DR18, applied Savitzky–Golay smoothing, wavelength/redshift correction, and power-law fitting to separate clean spectra from noisy ones ahead of model training.",
-      tags: ["Python", "Astropy", "NumPy", "SDSS DR18", "Spectral processing"],
-      href: "/reports/Internship_SARL.pdf",
-      linkLabel: "View research report",
-    },
-    {
-      tag: "IBM Quantum Hackathon",
-      title: "Quantum Radar — Interaction-Free Ship Detection",
-      description:
-        "Built a hybrid quantum-classical Battleship engine that finds ships without hitting them, using the Quantum Zeno Effect to push interaction-free detection fidelity from about 25% (basic Elitzur–Vaidman) to about 99.5%. Classical game logic in Python, detection oracle in Qiskit, tested under ideal and noisy simulation.",
-      tags: ["Qiskit", "Python", "Quantum Zeno Effect", "Simulation"],
-      href: "/reports/Hackathon_Report.pdf",
-      linkLabel: "View hackathon report",
-    },
-    {
-      tag: "Research report",
-      title: "Dark Matter & Dark Energy",
-      description:
-        "A research report reviewing current theory and observational evidence on dark matter and dark energy, and their role in cosmic structure and expansion.",
-      tags: ["Cosmology", "Literature review", "Astrophysics"],
-    },
-  ],
-  security: [
-    {
-      tag: "Google Cloud KMS",
-      title: "Asymmetric Encryption — Sign & Verify",
-      description:
-        "Generated an RSA key pair in Google Cloud KMS to digitally sign files, then verified signatures with the public key to demonstrate tamper detection and data integrity.",
-      tags: ["OpenSSL", "Google Cloud KMS", "RSA", "Cryptography"],
-      href: "/reports/Asymmetric_Encryption_to_Sign_and_Verify_Data.pdf",
-      linkLabel: "View report",
-    },
-    {
-      tag: "Design exercise",
-      title: "Security Infrastructure for an E-Commerce Company",
-      description:
-        "Designed a security plan covering MFA, RBAC, VPN remote access, firewall rules, VLAN segmentation, endpoint protection, and IDS — aligned with PCI DSS and GDPR.",
-      tags: ["Network security", "PCI DSS", "GDPR", "Infrastructure"],
-      href: "/reports/Security_Infrastructure_Design.pdf",
-      linkLabel: "View design report",
-    },
-    {
-      tag: "Hands-on lab",
-      title: "OWASP Juice Shop Penetration Test",
-      description:
-        "Hands-on penetration testing against the intentionally vulnerable OWASP Juice Shop application, practicing common web exploitation techniques in a controlled lab.",
-      tags: ["Web AppSec", "OWASP", "Penetration testing"],
-    },
-    {
-      tag: "Coursework",
-      title: "Linux Shell Scripting & Filesystem Administration",
-      description:
-        "Wrote and debugged Bash scripts for system administration workflows, and worked hands-on with Linux file permissions, directory structures, and symbolic and hard links.",
-      tags: ["Bash", "Linux", "Filesystem"],
-      href: "/reports/Linux_Shell_Scripting.pdf",
-      linkLabel: "View coursework report",
-    },
-  ],
-  automation: [
-    {
-      tag: "n8n · Email Automation",
-      title: "Inbox trigger → smart reply → auto-send",
-      description:
-        "Watches an inbox for new messages, filters by sender and subject criteria, generates a templated response based on the message content, and sends the reply automatically — removing a repetitive manual step from the workflow.",
-      tags: ["n8n", "Email trigger", "Filtering", "Templating"],
-      flow: ["New email", "Sender / subject filter", "Generate templated reply", "Auto-send", "Log result"],
-      featured: true,
-    },
-    {
-      tag: "Make · Template study",
-      title: "One approved asset → multi-platform social post",
-      description:
-        "A sheet-driven trigger pulls approved content, fetches the asset from storage, notifies the team, updates status, then routes the same post to Instagram and Facebook in parallel.",
-      tags: ["Make", "Google Sheets", "Cloud storage", "Instagram", "Facebook"],
-      flow: ["Sheet update", "Repeat items", "Fetch asset", "Notify + update", "Instagram / Facebook"],
-    },
-    {
-      tag: "Zapier · Template study",
-      title: "Webhook → enrichment → AI-driven branching",
-      description:
-        "An inbound webhook enriches a lead via Clearbit, then splits into three paths — nurture sequence, high-priority AI response, or an auto-created support ticket — based on the lead profile and intent.",
-      tags: ["Zapier", "Webhooks", "Lead enrichment", "AI branching", "Zendesk"],
-      flow: ["Webhook", "Enrich lead", "Evaluate intent", "Nurture / priority / support"],
-    },
-    {
-      tag: "Leadership",
-      title: "Team Lead, Google Quantum AI — GDG IST",
-      description:
-        "Lead and coordinate the Quantum AI team: defining project milestones, mentoring members through quantum computing and AI fundamentals, and running candidate interviews.",
-      tags: ["Quantum computing", "Mentorship", "Team coordination"],
-    },
-    {
-      tag: "Hardware",
-      title: "Bluetooth-Controlled RC Car",
-      description:
-        "Built an Arduino RC car using an L298N motor driver and HC-05 Bluetooth module, tracing and resolving TXD/RXD wiring faults along the way.",
-      tags: ["Arduino", "Embedded", "Bluetooth", "Electronics"],
-    },
-    {
-      tag: "Database",
-      title: "Census Management System",
-      description:
-        "Designed a MySQL database for a census system — schema, 90+ seed records, 20 queries — with accompanying documentation and report.",
-      tags: ["MySQL", "Database design", "SQL"],
-    },
-  ],
-};
-
-const credentials = [
-  ["Google Cybersecurity Professional Certificate", "Linux, SIEM, SQL, Python, Incident Response", "Jul 2025"],
-  ["EC-Council Ethical Hacking Essentials (EHE)", "Threat Detection", "Jun 2025"],
-  ["IT Security: Defense Against the Digital Dark Arts", "Malware Detection, SIEM", "Sep 2025"],
-  ["Office of the CISO Institute: Cybersecurity Essentials", "Cloud Security, Authentication", "Sep 2025"],
-  ["Automate Cybersecurity Tasks with Python", "Python, Algorithms", "Jul 2025"],
-  ["Sound the Alarm: Detection and Response", "SIEM", "Jul 2025"],
-  ["Assets, Threats, and Vulnerabilities", "NIST 800-53, Cryptography", "Jul 2025"],
-  ["Connect and Protect: Networks and Network Security", "Network Architecture", "May 2025"],
-  ["Play It Safe: Manage Security Risks", "Security Audits", "Apr 2025"],
-  ["Foundations of Cybersecurity", "Cybersecurity Fundamentals", "Mar 2025"],
-  ["Tools of the Trade: Linux and SQL", "Linux, Bash", "Jun 2025"],
-  ["Google Prompting Essentials", "AI, Problem Solving", "Aug 2025"],
-  ["Hands-on Quantum Error Correction — Google Quantum AI", "Quantum Computing", "Jun 2025"],
-  ["Quantum Computing For Everyone — Fractal", "Quantum Computing", "Mar 2025"],
-  ["Crash Course on Python", "Python, Algorithms", "Sep 2025"],
-  ["Python Data Structures — University of Michigan", "Data Structures", "Jun 2025"],
-  ["Programming for Everybody — University of Michigan", "Python", "Apr 2025"],
-  ["Python for Data Science, AI & Development — IBM", "Python", "Mar 2025"],
-  ["AI For Everyone — DeepLearning.AI", "Generative AI", "Mar 2025"],
-  ["Ethical Hacking Foundations — Packt", "Linux", "Jun 2025"],
-  ["Rocket Science for Everyone — Yale University", "Rocket Technology", "Mar 2025"],
-  ["Workshop on GR, Cosmology, Astrophysics & Particle Physics — SARL", "Astrophysics", "Dec 2024"],
-  ["How to Write a Research Paper — HEC", "Research Skills", "Feb 2025"],
-  ["Work Smarter with MS Excel / PowerPoint — Microsoft", "MS Office", "Mar 2025"],
-];
-
-function ArrowIcon({ diagonal = false }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 18 18" className="arrow-icon">
-      {diagonal ? <path d="M4 14 14 4M5 4h9v9" /> : <path d="M2.5 9h12m-4.5-4.5L14.5 9 10 13.5" />}
-    </svg>
-  );
+function Canvas() {
+  const ref = useRef(null);
+  useEffect(() => startParticles(ref.current, () => (stage.preview ? { ...stage, scene: stage.shown } : stage)), []);
+  return <canvas ref={ref} className="space" aria-hidden="true" />;
 }
 
-function FlowStrip({ steps = [] }) {
-  return (
-    <div className="flow-strip" aria-label={`Workflow: ${steps.join(", then ")}`}>
-      {steps.map((step, index) => (
-        <React.Fragment key={`${step}-${index}`}>
-          <span className="flow-node">{step}</span>
-          {index < steps.length - 1 && <span className="flow-arrow" aria-hidden="true">→</span>}
-        </React.Fragment>
-      ))}
-    </div>
-  );
+/* One scroll loop for the whole page. */
+function useScroll(callback) {
+  const saved = useRef(callback);
+  saved.current = callback;
+  useLayoutEffect(() => {
+    let queued = 0;
+    const run = () => { queued = 0; saved.current(); };
+    const ask = () => { queued ||= requestAnimationFrame(run); };
+    run();
+    window.addEventListener("scroll", ask, { passive: true });
+    window.addEventListener("resize", ask);
+    return () => { cancelAnimationFrame(queued); window.removeEventListener("scroll", ask); window.removeEventListener("resize", ask); };
+  }, []);
 }
 
-function ProjectCard({ project, index }) {
+/* Adds .seen once, when the element first comes into view. */
+function useSeen(margin = "0px 0px -18% 0px") {
+  const ref = useRef(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setSeen(true); observer.disconnect(); } }, { rootMargin: margin });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, seen];
+}
+
+function Rise({ as: Tag = "div", className = "", children, ...rest }) {
+  const [ref, seen] = useSeen();
+  return <Tag ref={ref} className={`rise ${seen ? "seen" : ""} ${className}`} {...rest}>{children}</Tag>;
+}
+
+/* Counts up from zero, keeping commas, decimals and a trailing plus. */
+function CountUp({ value }) {
+  const [ref, seen] = useSeen("0px 0px -8% 0px");
+  const text = String(value);
+  const target = parseFloat(text.replace(/,/g, ""));
+  const decimals = (text.split(".")[1] || "").replace(/\D/g, "").length;
+  const tail = text.replace(/^[\d.,]+/, "");
+  const show = (n) => n.toLocaleString("en", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + tail;
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (!seen) return undefined;
+    if (still()) { setNow(target); return undefined; }
+    let frame; const start = performance.now();
+    const step = (time) => {
+      const t = clamp((time - start) / 1500);
+      setNow(target * (1 - (1 - t) ** 4));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [seen]);
+  return <span ref={ref}><span aria-hidden="true">{show(now)}</span><span className="sr">{text}</span></span>;
+}
+
+function Nav() {
+  const [open, setOpen] = useState(false);
+  const bar = useRef(null);
+  useScroll(() => {
+    const room = document.documentElement.scrollHeight - window.innerHeight;
+    bar.current.style.transform = `scaleX(${room > 0 ? window.scrollY / room : 0})`;
+  });
   return (
-    <CardSpotlight
-      className={`project-card reveal ${project.featured ? "project-card-featured" : ""}`}
-      color={index % 2 === 0 ? "rgba(85,214,199,0.12)" : "rgba(156,143,240,0.14)"}
-    >
-      <div className="project-topline">
-        <span className="project-category">{project.tag}</span>
-        {project.status && <Badge variant={project.statusVariant}>{project.status}</Badge>}
+    <nav className={open ? "nav open" : "nav"} aria-label="Main" onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>
+      <a className="name" href="#top" onClick={() => setOpen(false)}>Syed Saif Gillani</a>
+      <button type="button" aria-expanded={open} aria-controls="links" onClick={() => setOpen(!open)}>{open ? "Close" : "Menu"}</button>
+      <div id="links">
+        {[["about", "About"], ["work", "Work"], ["credentials", "Credentials"], ["contact", "Contact"]].map(([id, label]) => (
+          <a key={id} href={`#${id}`} onClick={() => setOpen(false)}>{label}</a>
+        ))}
       </div>
-      <h3>{project.title}</h3>
-      <p>{project.description}</p>
-      {project.flow && <FlowStrip steps={project.flow} />}
-      <div className="tag-list">
-        {project.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
-      </div>
-      {project.href && (
-        <a
-          className="text-link"
-          href={project.href.startsWith("/") ? `${import.meta.env.BASE_URL}${project.href.slice(1)}` : project.href}
-          target={project.href.startsWith("http") || project.href.endsWith(".pdf") ? "_blank" : undefined}
-          rel={project.href.startsWith("http") || project.href.endsWith(".pdf") ? "noopener noreferrer" : undefined}
-        >
-          {project.linkLabel || "Open project"} <ArrowIcon diagonal />
-        </a>
-      )}
-    </CardSpotlight>
+      <i ref={bar} className="progress" />
+    </nav>
   );
 }
 
-function App() {
-  const root = useRef(null);
-  const [activeTrack, setActiveTrack] = useState("ai");
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+/* "noise" is made of unsettled letters: each one keeps changing width and weight. */
+function Noise() {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (still()) return undefined;
+    const letters = [...ref.current.children];
+    const timer = setInterval(() => {
+      if (window.scrollY > window.innerHeight) return;
+      letters.forEach((letter) => {
+        letter.style.fontVariationSettings = `"wdth" ${62 + Math.random() * 63}, "wght" ${200 + Math.random() * 700}`;
+        letter.style.transform = `translateY(${(Math.random() - 0.5) * 0.09}em)`;
+      });
+    }, 170);
+    return () => clearInterval(timer);
+  }, []);
+  return <><span className="sr">noise</span><span className="noise" ref={ref} aria-hidden="true">{[..."noise"].map((letter, i) => <b key={i}>{letter}</b>)}</span></>;
+}
 
-  useGSAP(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
+const LINES = [["O IV", 1400], ["C IV", 1550], ["C III", 1900]];
 
-    const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
-    intro
-      .from(".hero-kicker", { y: 16, opacity: 0, duration: 0.65 })
-      .from(".hero-title", { y: 34, opacity: 0, duration: 0.9 }, "-=0.3")
-      .from(".hero-copy", { y: 20, opacity: 0, duration: 0.75 }, "-=0.48")
-      .from(".hero-actions", { y: 14, opacity: 0, duration: 0.55 }, "-=0.42");
-
-    gsap.fromTo(
-      ".spectral-main",
-      { strokeDasharray: 1900, strokeDashoffset: 1900 },
-      { strokeDashoffset: 0, duration: 2.6, delay: 0.25, ease: "power2.inOut" },
-    );
-    gsap.fromTo(
-      ".spectral-label",
-      { opacity: 0, y: 6 },
-      { opacity: 0.82, y: 0, duration: 0.55, stagger: 0.16, delay: 1.8 },
-    );
-
-    gsap.utils.toArray(".reveal-section").forEach((element) => {
-      gsap.fromTo(
-        element,
-        { y: 28, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.8,
-          ease: "power2.out",
-          scrollTrigger: { trigger: element, start: "top 84%", once: true },
-        },
-      );
+/* Pinned while you scroll: the raw spectrum settles into the smoothed one. */
+function SpectrumStory() {
+  const section = useRef(null), pin = useRef(null);
+  useScroll(() => {
+    const box = section.current.getBoundingClientRect();
+    const p = clamp(-box.top / Math.max(1, box.height - window.innerHeight));
+    const smooth = smoothstep(0.3, 0.68, p);
+    stage.smooth = smooth;
+    pin.current.dataset.step = p < 0.32 ? 0 : p < 0.68 ? 1 : 2;
+    const { base, top } = spectrumFrame(!window.matchMedia(STACKED).matches);
+    pin.current.querySelectorAll(".line").forEach((label, i) => {
+      const wave = LINES[i][1];
+      label.style.left = `${waveToUnit(wave) * 100}%`;
+      label.style.top = `${(1 - (base + (peakNear(wave) / FLUX_TOP) * (top - base))) * 50}%`;
     });
-  }, { scope: root, dependencies: [] });
+  });
+  return (
+    <section className="story" ref={section} data-scene="spectrum" aria-label="A quasar spectrum, before and after smoothing">
+      <div className="pin" ref={pin} data-step="0">
+        <div className="captions">
+          <div><h2>A quasar, as the telescope recorded it</h2><p>One real spectrum from SDSS, spec-0533-51994-0119, traced from my internship report.</p></div>
+          <div><h2>Smooth out the noise</h2><p>A Savitzky–Golay filter removes the random jitter and keeps the shape. Scroll back and forth to run it.</p></div>
+          <div><h2>The signal was there all along</h2><p>These emission lines, from oxygen and carbon, mark it as a quasar. They are what a model learns to look for.</p></div>
+        </div>
+        {LINES.map(([name]) => <span className="line" key={name}>{name}</span>)}
+      </div>
+    </section>
+  );
+}
 
-  const closeMobileNav = () => setMobileNavOpen(false);
+/* A paragraph that lights up word by word as it is scrolled through. */
+function Lit({ children }) {
+  const ref = useRef(null);
+  const words = useMemo(() => children.split(" "), [children]);
+  useScroll(() => {
+    const box = ref.current.getBoundingClientRect(), h = window.innerHeight;
+    const p = still() ? 1 : clamp((h * 0.88 - box.top) / (box.height + h * 0.36));
+    [...ref.current.children].forEach((word, i) => { word.className = i / words.length < p ? "on" : ""; });
+  });
+  return <p className="lit" ref={ref}>{words.map((word, i) => <span key={i}>{word}{" "}</span>)}</p>;
+}
+
+function Flow({ steps }) {
+  const [ref, seen] = useSeen();
+  return (
+    <ol ref={ref} className={seen ? "flow run" : "flow"} style={{ "--n": steps.length }} aria-label="Steps">
+      {steps.map((step, i) => <li key={step} style={{ "--i": i }}>{step}</li>)}
+    </ol>
+  );
+}
+
+function Bars({ title, rows }) {
+  const [ref, seen] = useSeen();
+  return (
+    <figure ref={ref} className={seen ? "bars seen" : "bars"}>
+      <figcaption>{title}</figcaption>
+      {rows.map(([label, value], i) => (
+        <div key={label} style={{ "--i": i }}><span>{label}</span><b>{value.toFixed(1)}%</b><i style={{ "--to": value / 100 }} /></div>
+      ))}
+    </figure>
+  );
+}
+
+function Project({ project }) {
+  return (
+    <Rise as="article" className="project">
+      <p className="kind">{project.kind}</p>
+      <h4>{project.title}</h4>
+      <p>{project.description}</p>
+      {project.figures && <dl className="figures">{project.figures.map(([value, label]) => <div key={label}><dt>{label}</dt><dd><CountUp value={value} /></dd></div>)}</dl>}
+      {project.chart && <Bars {...project.chart} />}
+      {project.flow && <Flow steps={project.flow} />}
+      <p className="tools">{project.tools.join(", ")}</p>
+      {project.href && <a className="link" href={`${FILES}${project.href}`} {...newTab}>{project.linkLabel}</a>}
+    </Rise>
+  );
+}
+
+function Work() {
+  // The index shows one track's shape after another, until a name is pointed at.
+  const [shown, setShown] = useState("ai");
+  const held = useRef(false);
+  stage.shown = shown;
+  useEffect(() => {
+    if (still()) return undefined;
+    const timer = setInterval(() => {
+      if (!stage.preview || held.current) return;
+      setShown((id) => tracks[(tracks.findIndex((track) => track.id === id) + 1) % tracks.length].id);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, []);
+  const hold = (id) => ({
+    onPointerEnter: (event) => { if (event.pointerType === "mouse") { held.current = true; setShown(id); } },
+    onPointerLeave: () => { held.current = false; },
+    onFocus: () => { held.current = true; setShown(id); },
+    onBlur: () => { held.current = false; },
+  });
+  return (
+    <section id="work">
+      <div className="index" data-scene="index">
+        <Rise as="h2">Sixteen projects, four tracks</Rise>
+        <ul>
+          {tracks.map(({ id, label }) => (
+            <li key={id}><a href={`#work-${id}`} className={shown === id ? "shown" : ""} {...hold(id)}><span>{label}</span><small>{projects[id].length}</small></a></li>
+          ))}
+        </ul>
+      </div>
+      {tracks.map(({ id, label }) => (
+        <section className="track" id={`work-${id}`} key={id} aria-labelledby={`name-${id}`}>
+          <div className="track-name" data-scene={id}><h3 id={`name-${id}`}>{label}</h3></div>
+          <div className="track-list" data-scene={id} data-dim-small="0.13">{projects[id].map((project) => <Project key={project.title} project={project} />)}</div>
+        </section>
+      ))}
+    </section>
+  );
+}
+
+/* Every certificate is one block, stacked in the month it was completed. */
+const MONTHS = ["Dec 2024", "Jan 2025", "Feb 2025", "Mar 2025", "Apr 2025", "May 2025", "Jun 2025", "Jul 2025", "Aug 2025", "Sep 2025"];
+const all = certificates.flatMap((group) => group.items.map(([name, focus, date]) => ({ name, focus, date, field: group.field })));
+const inOrder = MONTHS.flatMap((month) => all.filter(({ date }) => date === month));
+
+function Certificates() {
+  const [picked, setPicked] = useState(inOrder.findIndex(({ name }) => name.startsWith("Google Cybersecurity")));
+  const [field, setField] = useState(null);
+  const [ref, seen] = useSeen();
+  const blocks = useRef([]);
+  const current = inOrder[picked];
+  const step = (event) => {
+    const to = { ArrowRight: picked + 1, ArrowUp: picked + 1, ArrowLeft: picked - 1, ArrowDown: picked - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const next = (to + inOrder.length) % inOrder.length;
+    setPicked(next); blocks.current[next].focus();
+  };
+  const chooseField = (name) => {
+    const next = field === name ? null : name;
+    setField(next);
+    if (next && current.field !== next) setPicked(inOrder.findIndex((item) => item.field === next));
+  };
+  return (
+    <section id="credentials" data-scene="stars" data-dim="0.4">
+      <Rise as="h2"><CountUp value={all.length} /> certificates in ten months</Rise>
+      <div className="fields" role="group" aria-label="Highlight a field">
+        {certificates.map((group) => <button key={group.field} type="button" aria-pressed={field === group.field} onClick={() => chooseField(group.field)}>{group.field} <small>{group.items.length}</small></button>)}
+      </div>
+      <div className="picked" aria-live="polite"><div key={picked}><strong>{current.name}</strong><span>{current.focus}, {current.date}</span></div></div>
+      <div ref={ref} className={seen ? "months seen" : "months"} onKeyDown={step}>
+        {MONTHS.map((month, m) => (
+          <div key={month}>
+            <div className="stack">
+              {inOrder.map((item, i) => item.date === month && (
+                <button
+                  key={item.name} type="button" aria-label={`${item.name}, ${item.date}`} aria-pressed={i === picked}
+                  ref={(node) => { blocks.current[i] = node; }} tabIndex={i === picked ? 0 : -1}
+                  className={field && item.field !== field ? "off" : ""} style={{ "--i": i }}
+                  onClick={() => setPicked(i)} onPointerEnter={(event) => event.pointerType === "mouse" && setPicked(i)}
+                />
+              ))}
+            </div>
+            <span>{month.slice(0, 3)}{(m === 0 || m === 1) && <small>{month.slice(4)}</small>}</span>
+          </div>
+        ))}
+      </div>
+      <details>
+        <summary>Show all {all.length} as a list</summary>
+        <div className="list">
+          {certificates.map((group) => (
+            <div key={group.field}><h3>{group.field}</h3><ul>{group.items.map(([name, focus, date]) => <li key={name}><span>{name}<small>{focus}</small></span><time>{date}</time></li>)}</ul></div>
+          ))}
+        </div>
+      </details>
+    </section>
+  );
+}
+
+/* The address leans towards the pointer. */
+function Email() {
+  const ref = useRef(null);
+  const lean = (event) => {
+    if (event.pointerType !== "mouse" || still()) return;
+    const box = ref.current.getBoundingClientRect();
+    ref.current.style.transform = `translate(${(event.clientX - box.left - box.width / 2) * 0.12}px, ${(event.clientY - box.top - box.height / 2) * 0.35}px)`;
+  };
+  return <a ref={ref} className="email" href={`mailto:${EMAIL}`} onPointerMove={lean} onPointerLeave={() => { ref.current.style.transform = ""; }}>{EMAIL}</a>;
+}
+
+export default function App() {
+  // The scene is whichever marked block sits across the middle of the screen.
+  useScroll(() => {
+    const middle = window.innerHeight * 0.55, small = window.matchMedia(STACKED).matches;
+    let best = null;
+    document.querySelectorAll("[data-scene]").forEach((element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      if (top <= middle && bottom > middle) best = element;
+    });
+    if (!best) return;
+    stage.preview = best.dataset.scene === "index";
+    if (!stage.preview) stage.scene = best.dataset.scene;
+    stage.dim = Number((small && best.dataset.dimSmall) || best.dataset.dim || 1);
+  });
+
+  useEffect(() => {
+    // A link straight to a section jumps there once the lettering has its final size.
+    const id = window.location.hash.slice(1);
+    if (id) document.fonts.ready.then(() => document.getElementById(id)?.scrollIntoView({ behavior: "instant" }));
+  }, []);
 
   return (
-    <div ref={root} className="site-shell">
-      <nav className="site-nav" aria-label="Main navigation">
-        <div className="nav-inner">
-          <a className="nav-logo" href="#top" aria-label="Syed Saif Gillani home">SSG<span>.</span></a>
-          <div className={`nav-links ${mobileNavOpen ? "nav-links-open" : ""}`}>
-            <a href="#about" onClick={closeMobileNav}>About</a>
-            <a href="#work" onClick={closeMobileNav}>Work</a>
-            <a href="#snapshot" onClick={closeMobileNav}>Snapshot</a>
-            <a href="#credentials" onClick={closeMobileNav}>Credentials</a>
-            <a href="#contact" onClick={closeMobileNav}>Contact</a>
-          </div>
-          <a className="nav-contact" href="mailto:saifgillani3@gmail.com">Let’s connect <ArrowIcon diagonal /></a>
-          <button
-            className="mobile-menu-button"
-            type="button"
-            aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"}
-            aria-expanded={mobileNavOpen}
-            onClick={() => setMobileNavOpen((open) => !open)}
-          >
-            <span /><span />
-          </button>
-        </div>
-      </nav>
-
+    <>
+      <Canvas />
+      <a className="skip" href="#about">Skip to content</a>
+      <Nav />
       <main id="top">
-        <header className="hero-section">
-          <div className="hero-grid" aria-hidden="true" />
-          <div className="hero-orb hero-orb-one" aria-hidden="true" />
-          <div className="hero-orb hero-orb-two" aria-hidden="true" />
-          <div className="beam beam-one" aria-hidden="true" />
-          <div className="beam beam-two" aria-hidden="true" />
-          <div className="spectrum-layer" aria-hidden="true">
-            <svg className="hero-spectrum" viewBox="0 0 1080 340" preserveAspectRatio="xMidYMax meet">
-              <path d="M0 300H1080" className="spectral-base" />
-              <path className="spectral-main" d="M0,300 L120,298 L200,296 L260,180 L280,60 L300,180 L340,296 L460,294 L520,296 L560,150 L580,40 L600,150 L640,296 L760,292 L820,290 L850,200 L870,90 L890,200 L920,290 L1080,286" />
-              <text className="spectral-label" x="280" y="48" textAnchor="middle">Hα</text>
-              <text className="spectral-label" x="580" y="28" textAnchor="middle">[O III]</text>
-              <text className="spectral-label" x="870" y="78" textAnchor="middle">Hβ</text>
-            </svg>
+        <header className="hero" data-scene="quasar">
+          <h1><span>Reading signal</span> <span>out of <Noise /></span></h1>
+          <div>
+            <p>I’m a final-year space science student in Islamabad. I build AI applications in Python and apply machine learning to astronomical spectra.</p>
+            <p className="hint">{COUNT.toLocaleString("en")} particles, one for every quasar spectrum I downloaded for my research. Touch them.</p>
           </div>
-
-          <div className="container hero-content">
-            <div className="hero-kicker"><span className="status-dot" /> Islamabad, Pakistan <span className="kicker-divider">/</span> Space Science · Applied AI</div>
-            <h1 className="hero-title">Reading signal<br />out of <em>noise.</em></h1>
-            <p className="hero-copy">
-              I build AI applications in Python and apply machine learning to scientific data — from fine-tuned language models and agent workflows to deep-learning pipelines for astronomical spectra. Grounded in space science, with a security mindset.
-            </p>
-            <div className="hero-actions">
-              <a className="button button-primary" href="#work">Explore selected work <ArrowIcon /></a>
-              <a className="button button-secondary" href="mailto:saifgillani3@gmail.com">Get in touch <ArrowIcon diagonal /></a>
-            </div>
-            <div className="hero-footnote"><span className="mono-label">CURRENT FOCUS</span> LLM applications <span className="footnote-dot">·</span> Spectral ML <span className="footnote-dot">·</span> Automation</div>
-          </div>
-          <div className="hero-index mono-label">01 / 04</div>
         </header>
 
-        <div className="signal-divider" aria-hidden="true"><div className="signal-divider-track" /></div>
+        <SpectrumStory />
 
-        <section className="section about-section" id="about">
-          <div className="container about-layout">
-            <div className="about-aside reveal-section">
-              <div className="section-index">01 <span>—</span> PROFILE</div>
-              <div className="stats-stack">
-                <div className="stat-block"><span className="stat-value">3.35</span><span className="stat-label">CGPA · B.S. Space Science</span></div>
-                <div className="stat-block"><span className="stat-value">25+</span><span className="stat-label">Certifications completed</span></div>
-                <div className="stat-block"><span className="stat-value">1 yr+</span><span className="stat-label">AGN research · SARL–NCGSA</span></div>
-              </div>
-            </div>
-            <div className="about-copy reveal-section">
-              <div className="eyebrow">About</div>
-              <h2>Science first.<br /><em>Systems thinking</em> always.</h2>
-              <p>
-                I'm a final-year <strong>Space Science</strong> student at the Institute of Space Technology, Islamabad, working as a <strong>Research Intern</strong> at the Space and Astrophysics Research Lab. My research uses SDSS spectral data to classify AGN and other celestial objects with machine learning and deep learning.
-              </p>
-              <p>
-                Alongside research, I lead the <strong>Quantum AI team</strong> at Google Developer Group on Campus. I hold Google's Cybersecurity Professional Certificate and build AI tooling — including Gemini-powered agent workflows and fine-tuned language models served through REST APIs — to remove repetitive work from research and everyday tasks.
-              </p>
-              <p>
-                I'm also developing a freelance track for international clients and tutor mathematics and physics.
-              </p>
-              <div className="about-bottomline"><span className="mono-label">BASE</span> Islamabad, Pakistan <span className="footnote-dot">·</span> Open to remote collaboration</div>
-            </div>
+        <section id="about" data-scene="stars" data-dim="0.75">
+          <Rise as="h2">Science first. Systems thinking always.</Rise>
+          <Lit>I’m a Space Science student at the Institute of Space Technology and a Research Intern at the Space and Astrophysics Research Lab, where I use SDSS spectra to classify AGN and other celestial objects with machine learning.</Lit>
+          <div className="more">
+            <Rise as="p">I also lead the Quantum AI team at Google Developer Group on Campus. I hold Google’s Cybersecurity Professional Certificate, and I build AI tools that take repetitive work out of research and everyday tasks.</Rise>
+            <Rise as="p">I’m building up freelance work with international clients, and I tutor mathematics and physics. I’m open to remote collaboration.</Rise>
           </div>
+          <dl className="facts">
+            <div><dt>CGPA, B.S. Space Science</dt><dd><CountUp value="3.31" /></dd></div>
+            <div><dt>year or more of AGN research, SARL–NCGSA</dt><dd><CountUp value="1+" /></dd></div>
+            <div><dt>certificates completed</dt><dd><CountUp value={all.length} /></dd></div>
+          </dl>
         </section>
 
-        <div className="signal-divider signal-divider-alt" aria-hidden="true"><div className="signal-divider-track" /></div>
+        <Work />
+        <Certificates />
 
-        <section className="section work-section" id="work">
-          <div className="container">
-            <div className="section-heading reveal-section">
-              <div className="section-index">02 <span>—</span> SELECTED WORK</div>
-              <div className="section-heading-main">
-                <div>
-                  <div className="eyebrow">Selected work</div>
-                  <h2>Four tracks.<br /><em>One method.</em></h2>
-                </div>
-                <p>Understand the system. Build the pipeline. Ship something that works. Explore selected projects across AI, astrophysics, security, and automation.</p>
-              </div>
-            </div>
-
-            <div className="track-tabs" role="tablist" aria-label="Project domains">
-              {tracks.map((track) => (
-                <button
-                  key={track.id}
-                  id={`tab-${track.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTrack === track.id}
-                  aria-controls={`panel-${track.id}`}
-                  className={`track-tab ${activeTrack === track.id ? "active" : ""}`}
-                  onClick={() => setActiveTrack(track.id)}
-                >
-                  <span>{track.label}</span><small>{String(track.count).padStart(2, "0")}</small>
-                </button>
-              ))}
-            </div>
-
-            {tracks.map((track) => (
-              <div
-                key={track.id}
-                id={`panel-${track.id}`}
-                className="track-panel"
-                role="tabpanel"
-                aria-labelledby={`tab-${track.id}`}
-                hidden={activeTrack !== track.id}
-              >
-                <div className="project-grid">
-                  {projects[track.id].map((project, index) => <ProjectCard key={project.title} project={project} index={index} />)}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <div className="signal-divider" aria-hidden="true"><div className="signal-divider-track" /></div>
-
-        <section className="section snapshot-section" id="snapshot">
-          <div className="container snapshot-layout">
-            <div className="snapshot-intro reveal-section">
-              <div className="section-index">03 <span>—</span> PORTFOLIO SNAPSHOT</div>
-              <div className="eyebrow">At a glance</div>
-              <h2>A portfolio built<br />across <em>disciplines.</em></h2>
-              <p>The counts below reflect the project cards currently displayed in each track — not a rating of skill or project impact.</p>
-              <Badge variant="success">4 active domains</Badge>
-            </div>
-            <div className="snapshot-panel reveal-section">
-              <div className="snapshot-panel-header">
-                <div><span className="mono-label">PROJECT INDEX</span><h3>Selected work by track</h3></div>
-                <span className="live-mark"><i /> LIVE INDEX</span>
-              </div>
-              <BarList data={[
-                { name: "Automation & Systems", value: 6 },
-                { name: "Cybersecurity", value: 4 },
-                { name: "AI & LLM Apps", value: 3 },
-                { name: "Astrophysics & ML", value: 3 },
-              ]} valueFormatter={(value) => `${value} cards`} />
-              <div className="snapshot-foot">16 selected project cards across four portfolio tracks</div>
-            </div>
-          </div>
-        </section>
-
-        <div className="signal-divider signal-divider-alt" aria-hidden="true"><div className="signal-divider-track" /></div>
-
-        <section className="section credentials-section" id="credentials">
-          <div className="container">
-            <div className="section-heading reveal-section">
-              <div className="section-index">04 <span>—</span> CREDENTIALS</div>
-              <div className="section-heading-main">
-                <div><div className="eyebrow">Credentials</div><h2>Learning across<br /><em>technical domains.</em></h2></div>
-                <p>Selected credentials across cybersecurity, Python, quantum computing, AI, and research fundamentals. The list below includes the items currently supplied for this portfolio.</p>
-              </div>
-            </div>
-
-            <div className="credential-table-wrap reveal-section">
-              <div className="credential-table-heading"><span>PROGRAM / CERTIFICATE</span><span>FOCUS AREA</span><span>COMPLETED</span></div>
-              {credentials.map(([name, focus, date], index) => (
-                <div className="credential-row" key={name}>
-                  <span className="credential-number">{String(index + 1).padStart(2, "0")}</span>
-                  <strong>{name}</strong>
-                  <span className="credential-focus">{focus}</span>
-                  <time>{date}</time>
-                </div>
-              ))}
-            </div>
-            <p className="credential-note">Credential IDs and additional certificates can be linked from LinkedIn or added to this list.</p>
-          </div>
-        </section>
-
-        <section className="contact-section" id="contact">
-          <div className="contact-grid" aria-hidden="true" />
-          <div className="container contact-content reveal-section">
-            <div className="eyebrow">Get in touch</div>
-            <h2>Have a problem worth<br />solving? <em>Let’s talk.</em></h2>
-            <p>For opportunities and collaboration across space science, AI/ML, automation, and cybersecurity.</p>
-            <div className="contact-actions">
-              <a className="button button-primary" href="mailto:saifgillani3@gmail.com">saifgillani3@gmail.com <ArrowIcon diagonal /></a>
-              <a className="button button-secondary" href="https://www.linkedin.com/in/syed-saif-gillani-309078296/" target="_blank" rel="noopener noreferrer">LinkedIn <ArrowIcon diagonal /></a>
-              <a className="button button-secondary" href="https://github.com/SyedSaif101" target="_blank" rel="noopener noreferrer">GitHub <ArrowIcon diagonal /></a>
-            </div>
-          </div>
-          <div className="contact-corner mono-label">OPEN TO REMOTE COLLABORATION</div>
+        <section id="contact" data-scene="wave">
+          <Rise as="h2">Have a problem worth solving? Let’s talk.</Rise>
+          <Email />
+          <p>
+            <a className="link" href="https://www.linkedin.com/in/syed-saif-gillani-309078296/" {...newTab}>LinkedIn</a>
+            <a className="link" href="https://github.com/SyedSaif101" {...newTab}>GitHub</a>
+            <a className="link" href="#top">Back to top</a>
+          </p>
         </section>
       </main>
-
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <span>Syed Saif Gillani <span className="footer-dot">·</span> Islamabad, Pakistan</span>
-          <span>Built with React, GSAP & a little scientific curiosity.</span>
-          <a href="#top">Back to top ↑</a>
-        </div>
-      </footer>
-    </div>
+    </>
   );
 }
-
-export default App;
